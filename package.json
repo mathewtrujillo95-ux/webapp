@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.116.0",
@@ -32,7 +33,6 @@
   "allowScripts": {
     "prisma@7.9.1": true,
     "@prisma/engines@7.9.1": true,
-    "unrs-resolver@1.12.2": true,
-    "better-sqlite3@12.11.1": true
+    "unrs-resolver@1.12.2": true
   }
 }
