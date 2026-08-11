@@ -22,7 +22,7 @@ A web app for logging food and tracking calories and macronutrients (protein, ca
 ## 4. Tech Stack
 
 - **Framework:** Next.js (App Router) + TypeScript
-- **Database:** SQLite via Prisma ORM — zero-config locally, easy migration path to Postgres later if multi-user/auth is added
+- **Database:** Azure SQL Database (free tier) via Prisma ORM
 - **Styling:** Tailwind CSS
 - **Food search:** USDA FoodData Central API (free, no auth-heavy setup, good macro data). Fallback: manual entry if a food isn't found.
 
