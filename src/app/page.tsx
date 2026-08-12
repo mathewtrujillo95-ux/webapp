@@ -5,6 +5,7 @@ import AddEntryPanel from "@/components/AddEntryPanel";
 import LogEntryRow from "@/components/LogEntryRow";
 import TotalsBar from "@/components/TotalsBar";
 import { formatDateLabel, shiftDateStr, todayStr } from "@/lib/date";
+import { fetchJson } from "@/lib/fetchJson";
 import type { AddEntryPayload, DailyTotals, Goal, LogEntryWithFood } from "@/lib/types";
 
 const ZERO_TOTALS: DailyTotals = { calories: 0, proteinGrams: 0, carbsGrams: 0, fatGrams: 0 };
@@ -15,37 +16,40 @@ export default function Home() {
   const [totals, setTotals] = useState<DailyTotals>(ZERO_TOTALS);
   const [goal, setGoal] = useState<Goal | null>(null);
   const [loading, setLoading] = useState(true);
+  const [waking, setWaking] = useState(false);
 
   async function refresh(d: string) {
-    const res = await fetch(`/api/log?date=${d}`);
-    const data = await res.json();
+    const data = await fetchJson<{ entries: LogEntryWithFood[]; totals: DailyTotals }>(
+      `/api/log?date=${d}`
+    );
     setEntries(data.entries ?? []);
     setTotals(data.totals ?? ZERO_TOTALS);
   }
 
   useEffect(() => {
     let ignore = false;
-    fetch(`/api/log?date=${date}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (ignore) return;
-        setEntries(data.entries ?? []);
-        setTotals(data.totals ?? ZERO_TOTALS);
-        setLoading(false);
-      });
+    fetchJson<{ entries: LogEntryWithFood[]; totals: DailyTotals }>(
+      `/api/log?date=${date}`,
+      undefined,
+      { onRetry: () => !ignore && setWaking(true) }
+    ).then((data) => {
+      if (ignore) return;
+      setEntries(data.entries ?? []);
+      setTotals(data.totals ?? ZERO_TOTALS);
+      setLoading(false);
+      setWaking(false);
+    });
     return () => {
       ignore = true;
     };
   }, [date]);
 
   useEffect(() => {
-    fetch("/api/goal")
-      .then((r) => r.json())
-      .then((d) => setGoal(d.goal));
+    fetchJson<{ goal: Goal }>("/api/goal").then((d) => setGoal(d.goal));
   }, []);
 
   async function handleAdd(payload: AddEntryPayload) {
-    await fetch("/api/log", {
+    await fetchJson("/api/log", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...payload, loggedAt: `${date}T12:00:00` }),
@@ -54,7 +58,7 @@ export default function Home() {
   }
 
   async function handleUpdateServings(id: string, servings: number) {
-    await fetch(`/api/log/${id}`, {
+    await fetchJson(`/api/log/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ servings }),
@@ -63,7 +67,7 @@ export default function Home() {
   }
 
   async function handleDelete(id: string) {
-    await fetch(`/api/log/${id}`, { method: "DELETE" });
+    await fetchJson(`/api/log/${id}`, { method: "DELETE" });
     await refresh(date);
   }
 
@@ -97,7 +101,11 @@ export default function Home() {
       {goal && <TotalsBar totals={totals} goal={goal} />}
 
       {loading ? (
-        <p className="text-sm opacity-60">Loading…</p>
+        <p className="text-sm opacity-60">
+          {waking
+            ? "Waking up the database… this can take up to a minute on the free tier."
+            : "Loading…"}
+        </p>
       ) : (
         <section className="space-y-2">
           {entries.length > 0 && (

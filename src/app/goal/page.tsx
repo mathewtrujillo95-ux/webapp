@@ -1,18 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { fetchJson } from "@/lib/fetchJson";
 import type { Goal } from "@/lib/types";
 
 export default function GoalPage() {
   const [form, setForm] = useState({ calories: "", proteinGrams: "", carbsGrams: "", fatGrams: "" });
   const [loading, setLoading] = useState(true);
+  const [waking, setWaking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    fetch("/api/goal")
-      .then((r) => r.json())
-      .then((d: { goal: Goal }) => {
+    fetchJson<{ goal: Goal }>("/api/goal", undefined, { onRetry: () => setWaking(true) }).then(
+      (d) => {
         setForm({
           calories: String(d.goal.calories),
           proteinGrams: String(d.goal.proteinGrams),
@@ -20,14 +21,16 @@ export default function GoalPage() {
           fatGrams: String(d.goal.fatGrams),
         });
         setLoading(false);
-      });
+        setWaking(false);
+      }
+    );
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     setSaved(false);
-    await fetch("/api/goal", {
+    await fetchJson("/api/goal", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -41,7 +44,15 @@ export default function GoalPage() {
     setSaved(true);
   }
 
-  if (loading) return <p className="text-sm opacity-60">Loading…</p>;
+  if (loading) {
+    return (
+      <p className="text-sm opacity-60">
+        {waking
+          ? "Waking up the database… this can take up to a minute on the free tier."
+          : "Loading…"}
+      </p>
+    );
+  }
 
   return (
     <div className="max-w-sm space-y-4">
