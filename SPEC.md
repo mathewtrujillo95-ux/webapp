@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-A web app for logging food and tracking calories and macronutrients (protein, carbs, fat) against daily goals. Single-user for v1 (no accounts/auth) — designed so auth can be added later without a rewrite.
+A fully local, installable web app (PWA) for logging food and tracking calories and macronutrients (protein, carbs, fat) against daily goals. Single-user, single-device — all data lives only in that device's browser storage; nothing is sent to or stored on any server.
 
 ## 2. Goals (v1)
 
@@ -15,16 +15,18 @@ A web app for logging food and tracking calories and macronutrients (protein, ca
 
 - Multi-user accounts / authentication.
 - Barcode scanning.
-- Mobile app (web only; responsive layout is fine).
 - Social features (sharing, friends, feeds).
+- Syncing data across devices (data is intentionally local to one device/browser).
 - Weekly/monthly trend charts (may come later — see §8).
 
 ## 4. Tech Stack
 
-- **Framework:** Next.js (App Router) + TypeScript
-- **Database:** Azure SQL Database (free tier) via Prisma ORM
+- **Framework:** Next.js (App Router, static export) + TypeScript — no server/backend at runtime
+- **Storage:** Browser `localStorage` on the device — no database, no network round-trip for data
+- **Installability:** PWA (manifest + service worker) — installable to a phone home screen, works fully offline after first load
 - **Styling:** Tailwind CSS
-- **Food search:** USDA FoodData Central API (free, no auth-heavy setup, good macro data). Fallback: manual entry if a food isn't found.
+- **Food search:** USDA FoodData Central API, called directly from the browser (free, no auth-heavy setup, good macro data). Fallback: manual entry if a food isn't found.
+- **Photo macro estimation:** Claude (Anthropic API), called directly from the browser using a key the user enters and stores in their own browser's `localStorage` (Settings page) — never sent through any server of ours.
 
 ## 5. Data Model
 
@@ -76,19 +78,17 @@ Computed per entry: `calories = food.caloriesPerServing * servings` (same patter
 ### 6.3 Goal setting
 - Simple settings page to set/update the daily calorie and macro goals.
 
-## 7. API Routes (Next.js route handlers)
+## 7. Client-side modules (no server, no API routes)
 
-- `GET /api/foods/search?q=...` — proxy to USDA API, normalize response shape to `Food`.
-- `POST /api/foods` — create a manual `Food`.
-- `POST /api/log` — create a `LogEntry`.
-- `GET /api/log?date=YYYY-MM-DD` — fetch entries + computed totals for a day.
-- `PATCH /api/log/:id` / `DELETE /api/log/:id` — edit/remove an entry.
-- `GET /api/goal` / `PUT /api/goal` — read/update the daily goal.
+- `src/lib/storage.ts` — all reads/writes to `localStorage` for `Food`, `LogEntry`, `DailyGoal`.
+- `src/lib/usda.ts` — `searchUsdaFoods(query)`, calls the USDA API directly from the browser.
+- `src/lib/claude.ts` — `analyzeFoodPhoto(file)`, calls the Anthropic API directly from the browser using the user's own key.
+- `src/lib/settings.ts` — get/set the user's Anthropic API key in `localStorage`.
 
 ## 8. Future Scope (explicitly out of v1)
 
-- User accounts + auth (multi-user), migrate DB to Postgres.
+- User accounts + auth (multi-user), and/or a real backend if cross-device sync is ever wanted.
 - Weekly/monthly trend dashboards and charts.
 - Barcode scanning for packaged foods.
 - Favorite/recent foods for faster re-logging.
-- Mobile app / PWA installability.
+- Export/import of local data (e.g. for backup or moving to a new phone).

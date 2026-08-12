@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { analyzeFoodPhoto, MissingApiKeyError } from "@/lib/claude";
+import { searchUsdaFoods } from "@/lib/usda";
 import type { AddEntryPayload, FoodResult } from "@/lib/types";
 
 const EMPTY_MANUAL = {
@@ -38,10 +40,8 @@ export default function AddEntryPanel({
       setSearching(true);
       setSearchError(null);
       try {
-        const res = await fetch(`/api/foods/search?q=${encodeURIComponent(query)}`);
-        const data = await res.json();
-        setResults(data.results ?? []);
-        if (data.error) setSearchError(data.error);
+        const results = await searchUsdaFoods(query);
+        setResults(results);
       } catch {
         setSearchError("Food search is unavailable right now.");
       } finally {
@@ -70,15 +70,7 @@ export default function AddEntryPanel({
     setAnalyzingPhoto(true);
     setPhotoError(null);
     try {
-      const formData = new FormData();
-      formData.append("image", file);
-      const res = await fetch("/api/foods/analyze-image", { method: "POST", body: formData });
-      const data = await res.json();
-      if (!res.ok || !data.result) {
-        setPhotoError(data.error ?? "Couldn't analyze that photo.");
-        return;
-      }
-      const food: FoodResult = data.result;
+      const food = await analyzeFoodPhoto(file);
       setManual({
         name: food.name,
         servingSizeGrams: food.servingSizeGrams != null ? String(food.servingSizeGrams) : "",
@@ -89,8 +81,12 @@ export default function AddEntryPanel({
       });
       setManualSource("claude");
       setManualMode(true);
-    } catch {
-      setPhotoError("Couldn't analyze that photo. Try again or enter it manually.");
+    } catch (err) {
+      if (err instanceof MissingApiKeyError) {
+        setPhotoError(err.message);
+      } else {
+        setPhotoError("Couldn't analyze that photo. Try again or enter it manually.");
+      }
     } finally {
       setAnalyzingPhoto(false);
     }

@@ -64,8 +64,12 @@ function normalizeUsdaItem(item: UsdaSearchItem): FoodResult | null {
   };
 }
 
+// Called directly from the browser — this is a static, server-less app now,
+// so there's no backend to proxy through. The FDC API is a public, free,
+// rate-limited-by-key endpoint (not a secret), so shipping the key in the
+// client bundle is the accepted tradeoff for a fully local app.
 export async function searchUsdaFoods(query: string): Promise<FoodResult[]> {
-  const apiKey = process.env.USDA_API_KEY || "DEMO_KEY";
+  const apiKey = process.env.NEXT_PUBLIC_USDA_API_KEY || "DEMO_KEY";
   const url = new URL("https://api.nal.usda.gov/fdc/v1/foods/search");
   url.searchParams.set("api_key", apiKey);
   url.searchParams.set("query", query);

@@ -1,57 +1,41 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchJson } from "@/lib/fetchJson";
-import type { Goal } from "@/lib/types";
+import { getGoal, saveGoal } from "@/lib/storage";
 
 export default function GoalPage() {
   const [form, setForm] = useState({ calories: "", proteinGrams: "", carbsGrams: "", fatGrams: "" });
-  const [loading, setLoading] = useState(true);
-  const [waking, setWaking] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    fetchJson<{ goal: Goal }>("/api/goal", undefined, { onRetry: () => setWaking(true) }).then(
-      (d) => {
-        setForm({
-          calories: String(d.goal.calories),
-          proteinGrams: String(d.goal.proteinGrams),
-          carbsGrams: String(d.goal.carbsGrams),
-          fatGrams: String(d.goal.fatGrams),
-        });
-        setLoading(false);
-        setWaking(false);
-      }
-    );
+    const goal = getGoal();
+    // Genuinely client-only value (read from this browser's localStorage),
+    // so this can't move to render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setForm({
+      calories: String(goal.calories),
+      proteinGrams: String(goal.proteinGrams),
+      carbsGrams: String(goal.carbsGrams),
+      fatGrams: String(goal.fatGrams),
+    });
+    setLoaded(true);
   }, []);
 
-  async function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setSaving(true);
     setSaved(false);
-    await fetchJson("/api/goal", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        calories: Number(form.calories),
-        proteinGrams: Number(form.proteinGrams),
-        carbsGrams: Number(form.carbsGrams),
-        fatGrams: Number(form.fatGrams),
-      }),
+    saveGoal({
+      calories: Number(form.calories),
+      proteinGrams: Number(form.proteinGrams),
+      carbsGrams: Number(form.carbsGrams),
+      fatGrams: Number(form.fatGrams),
     });
-    setSaving(false);
     setSaved(true);
   }
 
-  if (loading) {
-    return (
-      <p className="text-sm opacity-60">
-        {waking
-          ? "Waking up the database… this can take up to a minute on the free tier."
-          : "Loading…"}
-      </p>
-    );
+  if (!loaded) {
+    return <p className="text-sm opacity-60">Loading…</p>;
   }
 
   return (
@@ -64,10 +48,9 @@ export default function GoalPage() {
         <Field label="Fat (g)" value={form.fatGrams} onChange={(v) => setForm({ ...form, fatGrams: v })} />
         <button
           type="submit"
-          disabled={saving}
-          className="rounded bg-black text-white dark:bg-white dark:text-black px-4 py-2 text-sm font-medium disabled:opacity-50"
+          className="rounded bg-black text-white dark:bg-white dark:text-black px-4 py-2 text-sm font-medium"
         >
-          {saving ? "Saving…" : "Save"}
+          Save
         </button>
         {saved && <span className="text-xs text-green-600 ml-2">Saved</span>}
       </form>
