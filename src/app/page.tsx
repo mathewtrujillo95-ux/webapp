@@ -11,12 +11,24 @@ import type { AddEntryPayload, DailyTotals, Goal, LogEntryWithFood } from "@/lib
 const ZERO_TOTALS: DailyTotals = { calories: 0, proteinGrams: 0, carbsGrams: 0, fatGrams: 0 };
 
 export default function Home() {
-  const [date, setDate] = useState(todayStr());
+  // Starts null so the server-rendered shell and the client's first paint
+  // match exactly; "today" is only known once JS runs in the browser, so it's
+  // filled in by the mount effect below instead of an initializer, which
+  // would freeze in whatever date the page happened to be built on and
+  // mismatch the client's real "today" (a React hydration error).
+  const [date, setDate] = useState<string | null>(null);
   const [entries, setEntries] = useState<LogEntryWithFood[]>([]);
   const [totals, setTotals] = useState<DailyTotals>(ZERO_TOTALS);
   const [goal, setGoal] = useState<Goal | null>(null);
   const [loading, setLoading] = useState(true);
   const [waking, setWaking] = useState(false);
+
+  useEffect(() => {
+    // Genuinely client-only value (depends on the viewer's clock, not on
+    // anything derivable from props/state), so this can't move to render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDate(todayStr());
+  }, []);
 
   async function refresh(d: string) {
     const data = await fetchJson<{ entries: LogEntryWithFood[]; totals: DailyTotals }>(
@@ -27,6 +39,7 @@ export default function Home() {
   }
 
   useEffect(() => {
+    if (!date) return;
     let ignore = false;
     fetchJson<{ entries: LogEntryWithFood[]; totals: DailyTotals }>(
       `/api/log?date=${date}`,
@@ -48,13 +61,18 @@ export default function Home() {
     fetchJson<{ goal: Goal }>("/api/goal").then((d) => setGoal(d.goal));
   }, []);
 
+  if (!date) {
+    return <p className="text-sm opacity-60">Loading…</p>;
+  }
+  const currentDate = date;
+
   async function handleAdd(payload: AddEntryPayload) {
     await fetchJson("/api/log", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...payload, loggedAt: `${date}T12:00:00` }),
+      body: JSON.stringify({ ...payload, loggedAt: `${currentDate}T12:00:00` }),
     });
-    await refresh(date);
+    await refresh(currentDate);
   }
 
   async function handleUpdateServings(id: string, servings: number) {
@@ -63,34 +81,34 @@ export default function Home() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ servings }),
     });
-    await refresh(date);
+    await refresh(currentDate);
   }
 
   async function handleDelete(id: string) {
     await fetchJson(`/api/log/${id}`, { method: "DELETE" });
-    await refresh(date);
+    await refresh(currentDate);
   }
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <button
-          onClick={() => setDate(shiftDateStr(date, -1))}
+          onClick={() => setDate(shiftDateStr(currentDate, -1))}
           className="text-sm px-2 py-1 rounded hover:bg-black/5 dark:hover:bg-white/10"
           aria-label="Previous day"
         >
           ←
         </button>
         <div className="text-center">
-          <div className="font-medium">{formatDateLabel(date)}</div>
-          {date !== todayStr() && (
+          <div className="font-medium">{formatDateLabel(currentDate)}</div>
+          {currentDate !== todayStr() && (
             <button onClick={() => setDate(todayStr())} className="text-xs underline opacity-60">
               Jump to today
             </button>
           )}
         </div>
         <button
-          onClick={() => setDate(shiftDateStr(date, 1))}
+          onClick={() => setDate(shiftDateStr(currentDate, 1))}
           className="text-sm px-2 py-1 rounded hover:bg-black/5 dark:hover:bg-white/10"
           aria-label="Next day"
         >
