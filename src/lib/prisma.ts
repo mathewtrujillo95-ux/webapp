@@ -27,10 +27,18 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-const adapter = new PrismaMssql(parseSqlServerUrl(process.env.DATABASE_URL!));
-
-export const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter });
-
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
+function createClient() {
+  const adapter = new PrismaMssql(parseSqlServerUrl(process.env.DATABASE_URL!));
+  const client = new PrismaClient({ adapter });
+  globalForPrisma.prisma = client;
+  return client;
 }
+
+// Lazy: DATABASE_URL isn't available when Next.js statically evaluates route
+// modules at build time, only at request time, so defer client creation.
+export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_target, prop, receiver) {
+    const client = globalForPrisma.prisma ?? createClient();
+    return Reflect.get(client, prop, receiver);
+  },
+});
